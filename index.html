@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Alarm News" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Alarm clock that shows Australian news headlines when you stop the alarm" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>News Alarm Clock</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --danger: #f87171;
+      --success: #4ade80;
+      --border: #334155;
+      --alarm-bg: #1e293b;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --border: #e2e8f0;
+      --alarm-bg: #ffffff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      transition: background 0.25s, color 0.25s;
+      line-height: 1.5;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 1.25rem;
+      padding-top: max(1.25rem, env(safe-area-inset-top));
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    button, .btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-weight: 500;
+    }
+    button:hover, .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    button.primary {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: white;
+    }
+    button.danger {
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+    button.danger:hover {
+      background: var(--danger);
+      color: white;
+    }
+    .clock-card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      margin-bottom: 1.5rem;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    }
+    #time {
+      font-size: clamp(3.2rem, 12vw, 4.8rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    #date {
+      color: var(--muted);
+      font-size: 1rem;
+      margin-top: 0.4rem;
+    }
+    .section-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+      font-weight: 600;
+    }
+    .alarms-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .alarm-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      transition: border-color 0.15s;
+    }
+    .alarm-item.active {
+      border-color: var(--accent);
+    }
+    .alarm-item.disabled {
+      opacity: 0.55;
+    }
+    .alarm-time {
+      font-size: 1.55rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      min-width: 5.2rem;
+    }
+    .alarm-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .alarm-label {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .alarm-sound {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .alarm-actions {
+      display: flex;
+      gap: 0.4rem;
+    }
+    .toggle {
+      width: 48px;
+      height: 28px;
+      background: var(--border);
+      border-radius: 999px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .toggle.on {
+      background: var(--success);
+    }
+    .toggle::after {
+      content: "";
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      background: white;
+      border-radius: 50%;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    .toggle.on::after {
+      transform: translateX(20px);
+    }
+    .add-form {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+      display: none;
+    }
+    .add-form.visible {
+      display: block;
+    }
+    .form-row {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+      flex-wrap: wrap;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+      font-weight: 500;
+    }
+    input[type="time"], input[type="text"], select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 0.55rem 0.75rem;
+      font-size: 1rem;
+      width: 100%;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .form-actions {
+      display: flex;
+      gap: 0.6rem;
+      justify-content: flex-end;
+      margin-top: 0.5rem;
+    }
+    /* Alarm ringing overlay */
+    #ring-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.95);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1.5rem;
+      padding-top: max(1.5rem, env(safe-area-inset-top));
+      padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+      text-align: center;
+    }
+    #ring-overlay.visible {
+      display: flex;
+    }
+    .ring-time {
+      font-size: 4rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+    .ring-label {
+      font-size: 1.3rem;
+      color: var(--muted);
+      margin-bottom: 2rem;
+    }
+    .ring-buttons {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .ring-buttons button {
+      padding: 0.9rem 1.8rem;
+      font-size: 1.1rem;
+      border-radius: 14px;
+    }
+    /* News panel */
+    #news-panel {
+      display: none;
+      margin-top: 1.5rem;
+    }
+    #news-panel.visible {
+      display: block;
+    }
+    .news-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .news-tabs {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .news-tab {
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .news-tab.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .news-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+    .news-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+      transition: border-color 0.15s;
+    }
+    .news-item:hover {
+      border-color: var(--accent);
+    }
+    .news-item a {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 0.25rem;
+    }
+    .news-item a:hover {
+      color: var(--accent);
+    }
+    .news-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .loading, .error {
+      text-align: center;
+      padding: 2rem;
+      color: var(--muted);
+    }
+    .error { color: var(--danger); }
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2rem;
+      padding-bottom: 1rem;
+    }
+    @media (max-width: 480px) {
+      .container { padding: 1rem; }
+      .alarm-time { font-size: 1.35rem; min-width: 4.5rem; }
+    }
+  </style>
+</head>
+<body data-theme="dark">
+  <div class="container">
+    <header>
+      <h1>News Alarm Clock</h1>
+      <div class="controls">
+        <button id="theme-btn" title="Toggle theme">Theme</button>
+        <button id="format-btn" title="Toggle 12/24 hour">24h</button>
+        <button id="add-btn" class="primary">+ Alarm</button>
+      </div>
+    </header>
+
+    <div class="clock-card">
+      <div id="time">00:00:00</div>
+      <div id="date">Loading…</div>
+    </div>
+
+    <div class="section-title">Alarms</div>
+    <div id="alarms-list" class="alarms-list"></div>
+
+    <div id="add-form" class="add-form">
+      <div class="form-row">
+        <div style="flex:1; min-width:120px;">
+          <label>Time</label>
+          <input type="time" id="alarm-time" required />
+        </div>
+        <div style="flex:2; min-width:140px;">
+          <label>Label (optional)</label>
+          <input type="text" id="alarm-label" placeholder="Morning, Work…" maxlength="40" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div style="flex:1;">
+          <label>Sound</label>
+          <select id="alarm-sound">
+            <option value="classic">Classic Beep</option>
+            <option value="gentle">Gentle Chime</option>
+            <option value="urgent">Urgent Pulse</option>
+            <option value="digital">Digital Alarm</option>
+            <option value="soft">Soft Rising</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button id="cancel-add">Cancel</button>
+        <button id="save-alarm" class="primary">Save Alarm</button>
+      </div>
+    </div>
+
+    <div id="news-panel">
+      <div class="news-header">
+        <div class="section-title" style="margin:0;">Today’s Headlines</div>
+        <button id="close-news">Close</button>
+      </div>
+      <div class="news-tabs" id="news-tabs"></div>
+      <div id="news-content" class="news-list">
+        <div class="loading">Loading headlines…</div>
+      </div>
+    </div>
+
+    <footer>
+      Alarms &amp; settings saved in this browser · News via public RSS feeds
+    </footer>
+  </div>
+
+  <!-- Ringing overlay -->
+  <div id="ring-overlay">
+    <div class="ring-time" id="ring-time">07:30</div>
+    <div class="ring-label" id="ring-label">Alarm</div>
+    <div class="ring-buttons">
+      <button id="snooze-btn" class="primary">Snooze 5 min</button>
+      <button id="stop-btn" class="danger">Stop</button>
+    </div>
+  </div>
+
+  <script>
+    // ========== State ==========
+    let alarms = JSON.parse(localStorage.getItem('alarms') || '[]');
+    let settings = JSON.parse(localStorage.getItem('settings') || '{"theme":"dark","format24":true}');
+    let editingId = null;
+    let ringingAlarm = null;
+    let audioCtx = null;
+    let oscillatorNodes = [];
+    let checkInterval = null;
+    let currentNewsSource = 'abc';
+
+    const SOURCES = {
+      abc: {
+        name: 'ABC News',
+        feeds: [
+          { url: 'https://www.abc.net.au/news/feed/51120/rss.xml', label: 'Just In' },
+          { url: 'https://www.abc.net.au/news/feed/10719986/rss.xml', label: 'Top Stories' }
+        ]
+      },
+      sbs: {
+        name: 'SBS News',
+        feeds: [{ url: 'https://www.sbs.com.au/news/feed', label: 'Top Stories' }]
+      },
+      guardian: {
+        name: 'Guardian AU',
+        feeds: [{ url: 'https://www.theguardian.com/au/rss', label: 'Australia' }]
+      },
+      smh: {
+        name: 'SMH',
+        feeds: [{ url: 'https://www.smh.com.au/rss/feed.xml', label: 'Latest' }]
+      }
+    };
+
+    // ========== Utils ==========
+    function save() {
+      localStorage.setItem('alarms', JSON.stringify(alarms));
+      localStorage.setItem('settings', JSON.stringify(settings));
+    }
+
+    function applyTheme() {
+      document.body.setAttribute('data-theme', settings.theme);
+      document.getElementById('theme-btn').textContent = settings.theme === 'dark' ? 'Light' : 'Dark';
+    }
+
+    function applyFormat() {
+      document.getElementById('format-btn').textContent = settings.format24 ? '12h' : '24h';
+    }
+
+    function formatTime(date, withSeconds = true) {
+      let h = date.getHours();
+      let m = date.getMinutes().toString().padStart(2, '0');
+      let s = date.getSeconds().toString().padStart(2, '0');
+      if (settings.format24) {
+        return withSeconds ? `${h.toString().padStart(2,'0')}:${m}:${s}` : `${h.toString().padStart(2,'0')}:${m}`;
+      } else {
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return withSeconds ? `${h}:${m}:${s} ${ampm}` : `${h}:${m} ${ampm}`;
+      }
+    }
+
+    function formatDate(date) {
+      return date.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    }
+
+    function pad(n) { return n.toString().padStart(2, '0'); }
+
+    // ========== Clock ==========
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('time').textContent = formatTime(now);
+      document.getElementById('date').textContent = formatDate(now);
+    }
+
+    // ========== Audio ==========
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+
+    function stopSound() {
+      oscillatorNodes.forEach(n => {
+        try { n.stop(); } catch(e) {}
+      });
+      oscillatorNodes = [];
+    }
+
+    function playSound(type) {
+      stopSound();
+      const ctx = getAudioCtx();
+      if (ctx.state === 'suspended') ctx.resume();
+
+      const now = ctx.currentTime;
+
+      function tone(freq, start, dur, type = 'sine', vol = 0.25) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(vol, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.05);
+        oscillatorNodes.push(osc);
+      }
+
+      if (type === 'classic') {
+        // repeating two-tone beep
+        for (let i = 0; i < 20; i++) {
+          const t = now + i * 0.7;
+          tone(880, t, 0.25);
+          tone(660, t + 0.3, 0.25);
+        }
+      } else if (type === 'gentle') {
+        for (let i = 0; i < 12; i++) {
+          const t = now + i * 1.1;
+          tone(523.25, t, 0.4, 'sine', 0.18);      // C5
+          tone(659.25, t + 0.35, 0.45, 'sine', 0.16); // E5
+        }
+      } else if (type === 'urgent') {
+        for (let i = 0; i < 30; i++) {
+          const t = now + i * 0.35;
+          tone(1200, t, 0.12, 'square', 0.15);
+          tone(900, t + 0.15, 0.12, 'square', 0.15);
+        }
+      } else if (type === 'digital') {
+        for (let i = 0; i < 18; i++) {
+          const t = now + i * 0.55;
+          tone(1400, t, 0.08, 'square', 0.12);
+          tone(1400, t + 0.12, 0.08, 'square', 0.12);
+          tone(1400, t + 0.24, 0.08, 'square', 0.12);
+        }
+      } else if (type === 'soft') {
+        // rising soft tones
+        for (let i = 0; i < 10; i++) {
+          const t = now + i * 1.2;
+          tone(400 + i * 30, t, 0.8, 'sine', 0.12);
+        }
+      }
+    }
+
+    // ========== Alarm checking ==========
+    function checkAlarms() {
+      if (ringingAlarm) return;
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes();
+      const s = now.getSeconds();
+
+      // only trigger in the first 3 seconds of the minute to avoid multiple fires
+      if (s > 3) return;
+
+      for (const alarm of alarms) {
+        if (!alarm.enabled) continue;
+        if (alarm.hour === h && alarm.minute === m) {
+          // prevent re-trigger in same minute
+          if (alarm.lastTriggered === `${h}:${m}`) continue;
+          alarm.lastTriggered = `${h}:${m}`;
+          save();
+          triggerAlarm(alarm);
+          break;
+        }
+      }
+    }
+
+    function triggerAlarm(alarm) {
+      ringingAlarm = alarm;
+      document.getElementById('ring-time').textContent = formatTime(
+        new Date(2000, 0, 1, alarm.hour, alarm.minute), false
+      );
+      document.getElementById('ring-label').textContent = alarm.label || 'Alarm';
+      document.getElementById('ring-overlay').classList.add('visible');
+      playSound(alarm.sound || 'classic');
+    }
+
+    function stopAlarm() {
+      stopSound();
+      document.getElementById('ring-overlay').classList.remove('visible');
+      ringingAlarm = null;
+      // show news
+      showNews();
+    }
+
+    function snoozeAlarm() {
+      if (!ringingAlarm) return;
+      stopSound();
+      document.getElementById('ring-overlay').classList.remove('visible');
+
+      // create temporary snooze alarm 5 minutes from now
+      const now = new Date();
+      now.setMinutes(now.getMinutes() + 5);
+      const snooze = {
+        id: 'snooze-' + Date.now(),
+        hour: now.getHours(),
+        minute: now.getMinutes(),
+        label: (ringingAlarm.label || 'Alarm') + ' (Snoozed)',
+        sound: ringingAlarm.sound,
+        enabled: true,
+        lastTriggered: null
+      };
+      alarms.push(snooze);
+      save();
+      renderAlarms();
+      ringingAlarm = null;
+    }
+
+    // ========== Alarms UI ==========
+    function renderAlarms() {
+      const list = document.getElementById('alarms-list');
+      if (alarms.length === 0) {
+        list.innerHTML = '<div style="color:var(--muted);padding:1rem 0;text-align:center;">No alarms set</div>';
+        return;
+      }
+      // sort by time
+      const sorted = [...alarms].sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
+      list.innerHTML = sorted.map(a => {
+        const timeStr = formatTime(new Date(2000,0,1,a.hour,a.minute), false);
+        return `
+          <div class="alarm-item ${a.enabled ? 'active' : 'disabled'}" data-id="${a.id}">
+            <div class="toggle ${a.enabled ? 'on' : ''}" data-action="toggle"></div>
+            <div class="alarm-meta">
+              <div class="alarm-time">${timeStr}</div>
+              <div class="alarm-label">${a.label || 'Alarm'}</div>
+              <div class="alarm-sound">${(a.sound || 'classic').replace(/^\w/, c => c.toUpperCase())}</div>
+            </div>
+            <div class="alarm-actions">
+              <button data-action="edit" title="Edit">✎</button>
+              <button data-action="delete" class="danger" title="Delete">✕</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function openAddForm(alarm = null) {
+      editingId = alarm ? alarm.id : null;
+      document.getElementById('alarm-time').value = alarm
+        ? `${pad(alarm.hour)}:${pad(alarm.minute)}`
+        : '';
+      document.getElementById('alarm-label').value = alarm ? (alarm.label || '') : '';
+      document.getElementById('alarm-sound').value = alarm ? (alarm.sound || 'classic') : 'classic';
+      document.getElementById('add-form').classList.add('visible');
+      document.getElementById('add-btn').style.display = 'none';
+    }
+
+    function closeAddForm() {
+      document.getElementById('add-form').classList.remove('visible');
+      document.getElementById('add-btn').style.display = '';
+      editingId = null;
+    }
+
+    function saveAlarm() {
+      const timeVal = document.getElementById('alarm-time').value;
+      if (!timeVal) return;
+      const [h, m] = timeVal.split(':').map(Number);
+      const label = document.getElementById('alarm-label').value.trim();
+      const sound = document.getElementById('alarm-sound').value;
+
+      if (editingId) {
+        const a = alarms.find(x => x.id === editingId);
+        if (a) {
+          a.hour = h; a.minute = m; a.label = label; a.sound = sound;
+        }
+      } else {
+        alarms.push({
+          id: 'a' + Date.now(),
+          hour: h,
+          minute: m,
+          label,
+          sound,
+          enabled: true,
+          lastTriggered: null
+        });
+      }
+      save();
+      renderAlarms();
+      closeAddForm();
+    }
+
+    // ========== News ==========
+    async function fetchFeed(url) {
+      const proxy = 'https://proxy.cors.dev/';
+      const res = await fetch(proxy + url, { headers: { 'Accept': 'application/rss+xml, application/xml, text/xml' } });
+      if (!res.ok) throw new Error('Network error');
+      const text = await res.text();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(text, 'application/xml');
+      const items = [...doc.querySelectorAll('item')].slice(0, 8).map(item => {
+        const title = item.querySelector('title')?.textContent?.trim() || 'No title';
+        const link = item.querySelector('link')?.textContent?.trim() || '#';
+        const pubDate = item.querySelector('pubDate')?.textContent;
+        let time = '';
+        if (pubDate) {
+          try {
+            const d = new Date(pubDate);
+            time = d.toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
+          } catch(e) {}
+        }
+        return { title, link, time };
+      });
+      return items;
+    }
+
+    async function loadNews(sourceKey) {
+      const content = document.getElementById('news-content');
+      content.innerHTML = '<div class="loading">Loading headlines…</div>';
+      const source = SOURCES[sourceKey];
+      try {
+        let allItems = [];
+        for (const feed of source.feeds) {
+          try {
+            const items = await fetchFeed(feed.url);
+            allItems = allItems.concat(items.map(i => ({ ...i, feedLabel: feed.label })));
+          } catch (e) {
+            console.warn('Feed failed', feed.url, e);
+          }
+        }
+        // dedupe by title roughly
+        const seen = new Set();
+        allItems = allItems.filter(i => {
+          const key = i.title.slice(0, 60);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 10);
+
+        if (allItems.length === 0) {
+          content.innerHTML = '<div class="error">Could not load headlines. Check your connection.</div>';
+          return;
+        }
+        content.innerHTML = allItems.map(item => `
+          <div class="news-item">
+            <a href="${item.link}" target="_blank" rel="noopener">${item.title}</a>
+            <div class="news-meta">${item.feedLabel || source.name}${item.time ? ' · ' + item.time : ''}</div>
+          </div>
+        `).join('');
+      } catch (err) {
+        content.innerHTML = `<div class="error">Failed to load news: ${err.message}</div>`;
+      }
+    }
+
+    function showNews() {
+      const panel = document.getElementById('news-panel');
+      panel.classList.add('visible');
+      // build tabs
+      const tabs = document.getElementById('news-tabs');
+      tabs.innerHTML = Object.entries(SOURCES).map(([key, s]) =>
+        `<button class="news-tab ${key === currentNewsSource ? 'active' : ''}" data-source="${key}">${s.name}</button>`
+      ).join('');
+      loadNews(currentNewsSource);
+      panel.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ========== Event listeners ==========
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      save();
+    });
+
+    document.getElementById('format-btn').addEventListener('click', () => {
+      settings.format24 = !settings.format24;
+      applyFormat();
+      updateClock();
+      renderAlarms();
+      save();
+    });
+
+    document.getElementById('add-btn').addEventListener('click', () => openAddForm());
+    document.getElementById('cancel-add').addEventListener('click', closeAddForm);
+    document.getElementById('save-alarm').addEventListener('click', saveAlarm);
+
+    document.getElementById('alarms-list').addEventListener('click', e => {
+      const item = e.target.closest('.alarm-item');
+      if (!item) return;
+      const id = item.dataset.id;
+      const action = e.target.dataset.action || e.target.closest('[data-action]')?.dataset.action;
+      if (!action) return;
+
+      if (action === 'toggle') {
+        const a = alarms.find(x => x.id === id);
+        if (a) { a.enabled = !a.enabled; save(); renderAlarms(); }
+      } else if (action === 'edit') {
+        const a = alarms.find(x => x.id === id);
+        if (a) openAddForm(a);
+      } else if (action === 'delete') {
+        alarms = alarms.filter(x => x.id !== id);
+        save();
+        renderAlarms();
+      }
+    });
+
+    document.getElementById('stop-btn').addEventListener('click', stopAlarm);
+    document.getElementById('snooze-btn').addEventListener('click', snoozeAlarm);
+
+    document.getElementById('close-news').addEventListener('click', () => {
+      document.getElementById('news-panel').classList.remove('visible');
+    });
+
+    document.getElementById('news-tabs').addEventListener('click', e => {
+      const tab = e.target.closest('.news-tab');
+      if (!tab) return;
+      currentNewsSource = tab.dataset.source;
+      document.querySelectorAll('.news-tab').forEach(t => t.classList.toggle('active', t === tab));
+      loadNews(currentNewsSource);
+    });
+
+    // ========== Init ==========
+    applyTheme();
+    applyFormat();
+    updateClock();
+    setInterval(updateClock, 1000);
+    renderAlarms();
+    checkInterval = setInterval(checkAlarms, 1000);
+
+    // unlock audio on first user interaction
+    document.body.addEventListener('click', () => {
+      try { getAudioCtx(); } catch(e) {}
+    }, { once: true });
+
+    // Register service worker for PWA / offline support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('Service Worker registered', reg.scope))
+          .catch(err => console.warn('SW registration failed', err));
+      });
+    }
+  </script>
+</body>
+</html>
